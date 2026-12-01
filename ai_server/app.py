@@ -295,6 +295,17 @@ def obs():
     return send_from_directory(ROOT, "obs.json")
 
 
+def total_count(views):
+    """카메라들이 판단한 총 인원. 같은 곳을 비추는 설정(overlap.mode "same")이면 많이 본 쪽, 아니면 합계."""
+    seen = [v["persons"]["boxes"] for v in views if not v.get("duplicate_of") and v["persons"].get("state") == "ok"]
+    if not seen:
+        return {"people": None, "safe": None, "danger": None}
+    pick = max if CFG.get("overlap", {}).get("mode") == "same" else sum
+    people = pick(len(b) for b in seen)
+    danger = min(people, pick(sum(1 for x in b if x.get("danger")) for b in seen))
+    return {"people": people, "safe": people - danger, "danger": danger}
+
+
 @app.get("/api/status")
 def status():
     views = CAMS.info()
@@ -307,6 +318,7 @@ def status():
     return jsonify({
         "ok": True, "time": time.time(),
         "cameras": views,
+        "total": total_count(views),
         "models": {k: m.info() for k, m in MODELS.items()},
         "people_counter": PEOPLE.kind if PEOPLE else None,
         "overlap": CFG.get("overlap", {"mode": "unknown"}),  # 두 카메라 촬영 영역 겹침 설정 (중복 집계 판단용)

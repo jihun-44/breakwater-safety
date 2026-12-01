@@ -1,10 +1,10 @@
-"""피규어 YOLO 모델 연동 — 위험 피규어(danger_figure) + 인원(figure_people).
+"""피규어 YOLO 모델 연동 — danger_figure 하나로 위험·안전·인원수를 판단.
 
-카메라 최신 프레임을 두 모델에 넣고, 관제 화면(index.html)이 이미 읽는 /api/status 형식으로 바꿔 보관한다.
+카메라 최신 프레임을 모델에 넣고, 관제 화면(index.html)이 이미 읽는 /api/status 형식으로 바꿔 보관한다.
   analysis.danger : 위험 피규어가 안정적으로 보이면 positive=True
-  analysis.people : 인원(최근 프레임의 다수결)
-  analysis.fall   : 추락은 danger_figure 가 '위험'에 포함해 구분하지 않으므로 판정하지 않음 (no_target)
-  persons         : 피규어 박스(0~1 비율 [x, y, w, h]) + 번호
+  analysis.people : 인원(위험+안전, 최근 프레임의 다수결)
+  analysis.fall   : 추락은 '위험'에 포함해 구분하지 않으므로 판정하지 않음 (no_target)
+  persons         : 피규어 박스(0~1 비율 [x, y, w, h]) + "위험 n"/"안전 n" 라벨 + danger 여부
 설정: config.json 의 "ai_engine": "figure" (기본) / "teachable" (예전 Teachable Machine 3모델)
 """
 import logging
@@ -25,28 +25,24 @@ class FigureEngine:
         self.conf_people = conf_people
         self.lock = threading.Lock()
         self.errors = {"danger": "", "people": ""}
-        self._danger = self._people = None
+        self._danger = None
         try:
             from danger_figure import predict_danger
             self._danger = predict_danger
         except Exception as e:
             self.errors["danger"] = f"{type(e).__name__}: {e}"
-        try:
-            from figure_people import predict_safe_people
-            self._people = predict_safe_people
-        except Exception as e:
-            self.errors["people"] = f"{type(e).__name__}: {e}"
+        self.errors["people"] = self.errors["danger"]  # 인원수도 같은 모델에서 셈
 
     def info(self, key):
         err = self.errors[key]
-        return {"folder": "danger_figure" if key == "danger" else "figure_people", "loaded": not err,
+        return {"folder": "danger_figure", "loaded": not err,
                 "labels": ["위험", "안전"] if key == "danger" else ["person_figure"], "error": err, "input": None}
 
     def run(self, frame):
         """(위험 결과, 인원 결과) — 모델 하나가 불러지지 않았으면 그 자리는 None."""
         with self.lock:
             d = self._danger(frame, conf=self.conf_danger) if self._danger else None
-            p = self._people(frame, confidence=self.conf_people) if self._people else None
+        p = {"total_count": d["total_count"], "persons": d["figures"]} if d else None
         return d, p
 
 
@@ -172,7 +168,7 @@ class FigureAnalyzer(threading.Thread):
                 no = self._number(cx, cy, used)
                 used.add(no)
                 tracks[no] = (cx, cy)
-                boxes.append({"id": no, "label": f"PERSON {no}", "box": [round(x1 / w, 4), round(y1 / h, 4), round((x2 - x1) / w, 4), round((y2 - y1) / h, 4)],
+                boxes.append({"id": no, "label": f"{'위험' if x['status'] == 'danger' else '안전'} {no}", "danger": x["status"] == "danger", "box": [round(x1 / w, 4), round(y1 / h, 4), round((x2 - x1) / w, 4), round((y2 - y1) / h, 4)],
                               "conf": x["confidence"], "held": False})
             self.tracks = tracks
             boxes.sort(key=lambda b: b["id"])
