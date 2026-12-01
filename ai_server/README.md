@@ -44,7 +44,7 @@ Finder에서 열기: `open ~/Library/Application\ Support/BuusanAI`
 
 D10–GND, D11–GND에 부저를 각각 연결합니다. 업로드 및 실행 방법은
 [`arduino/위험부저/README.md`](../arduino/위험부저/README.md)를 참고하세요.
-화면 서버는 `BUZZER_PORT`로 지정한 보드에만 AI 위험 신호를 보냅니다.
+화면 서버는 부저 스케치가 올라간 보드를 자동으로 찾아(2대 가능) AI 위험 신호를 보냅니다.
 기온·습도는 기상 API의 참고 값을 표시합니다.
 
 ## 1. 설치 (처음 한 번, macOS) — AI 서버 방식

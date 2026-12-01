@@ -1,6 +1,6 @@
 # 위험 감지 부저 (Arduino UNO)
 
-부저 두 개: 각각 D10–GND, D11–GND. `위험부저.ino`를 Arduino IDE로 업로드한다.
+부저 두 개: 우노 한 대에 각각 D10–GND, D11–GND 로 꽂거나, 우노 두 대에 하나씩(D10 또는 D11) 꽂는다.\n`위험부저.ino`를 Arduino IDE로 부저가 달린 우노마다 업로드한다.
 사용 부품은 수동 부저이며 `ACTIVE_BUZZER = false`를 유지한다.
 부품의 정격 전류가 UNO 핀 허용 전류를 넘는 부저는 트랜지스터 구동 회로가 필요하다.
 정격 전류는 부품 사양으로 확인한다.
@@ -13,16 +13,17 @@
 3. AI 서버 실행: `bash ~/Desktop/leehawon_latest/ai_server/run.sh`
 4. 다른 터미널에서 포트 확인:
    `ls /dev/cu.usb*`
-5. 기존 8000번 화면 서버를 Ctrl+C로 종료한 뒤, 실제 부저 보드 포트로 실행:
+5. 화면 서버를 켠다(`Wave On 시작.command` 를 더블클릭하면 함께 켜진다). `BUZZER READY` 를 보내는 우노를
+   **모두 자동으로 찾으므로** 포트를 지정하지 않아도 된다. 8000번에 다른 서버가 켜져 있으면 먼저 종료한다.
+   자동 인식이 안 될 때만 직접 지정한다:
 
 ```bash
-BUZZER_PORT=/dev/cu.usbmodem실제번호 bash ~/Desktop/leehawon_latest/ai_server/run.sh page_server.py
+BUZZER_PORT=/dev/cu.usbmodemA,/dev/cu.usbmodemB bash ai_server/run.sh page_server.py
 ```
 
-브라우저에서 http://127.0.0.1:8000/index.html 을 열고 AI 서버 카메라를 연결한다.
 AI 서버가 최신 영상에 대해 위험을 확정하면 두 부저가 함께 울린다.
 안전·판별 중·영상 끊김이면 OFF. 서버/USB 통신이 끊겨도 우노는 마지막 명령 3초 뒤 OFF.
 화면의 기상 위험도나 수동 경보가 아닌 AI의 `analysis.danger` 결과를 사용한다.
-화면 서버가 지정된 부저 보드 하나에만 명령을 보낸다. Arduino IDE 시리얼 모니터는 닫는다.
+화면 서버는 부저 보드에만 명령을 보낸다(자동 인식 때 아두이노 포트를 한 번 열어 확인하며, 열면 보드가 리셋된다).\nArduino IDE 시리얼 모니터는 닫는다.
 
 우노용 컴파일은 통과했다. 보드가 있는 팀원이 업로드하고 위험/안전 장면에서 소리를 확인해야 한다.

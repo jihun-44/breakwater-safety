@@ -1,7 +1,7 @@
 #!/bin/bash
 # 더블클릭: 설치 확인 → 모형을 비추는 웹캠 자동 선택 → AI 서버 실행 → 관제 화면 열기
 # git pull 뒤 바로 실행. 이 창을 닫으면 서버가 꺼진다.
-# 부저: BUZZER_PORT=/dev/cu.usbmodem번호 bash "Wave On 시작.command"
+# 부저: 자동 인식(2대 가능). 안 되면 BUZZER_PORT=/dev/cu.usbmodemA,/dev/cu.usbmodemB bash "Wave On 시작.command"
 fail() { echo; echo "⚠ $1"; read -r -p "Enter 를 누르면 닫힙니다."; exit 1; }
 cd "$(dirname "$0")/ai_server" || fail "ai_server 폴더가 없습니다. 이 파일은 프로젝트 폴더 안에서 실행해야 합니다."
 
@@ -56,7 +56,7 @@ json.dump(c, open(os.environ["AI_CONFIG"], "w", encoding="utf-8"), ensure_ascii=
 print(f"웹캠 {len(found[:2])}대 선택")
 PY
 
-# 화면 서버(8000): 관제 페이지 제공 + BUZZER_PORT로 지정한 우노에 위험 신호 전송
+# 화면 서버(8000): 관제 페이지 제공 + 부저 우노에 위험 신호 전송
 PAGE="http://127.0.0.1:8000/index.html"
 lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1 || "$PY" page_server.py &
 
