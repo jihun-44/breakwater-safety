@@ -4,8 +4,14 @@
 
 ## 시작하기
 
-`Wave On 시작.command`를 더블클릭하면 화면 서버(8000)와 AI 서버(5050)를 실행합니다.
-처음 설치할 때는 `bash ai_server/setup.sh`를 실행합니다.
+맥에서 `git pull`(처음이면 `git clone`) 뒤, 웹캠을 꽂고 **`Wave On 시작.command`를 더블클릭**합니다. 화면 서버(8000)와 AI 서버(5050)가 켜집니다.
+
+- 처음 한 번은 필요한 라이브러리를 설치합니다(몇 분, 인터넷 필요). `setup.sh`는 필요 없습니다.
+- 카메라 접근 창이 뜨면 허용하고, 화면이 열리면 **AI 서버 → 연결**을 누릅니다.
+- 하늘색 테트라포드가 보이는 웹캠을 자동으로 골라 최대 2대를 씁니다(이때 `config.json`의 `cameras`는 무시). 웹캠을 다시 꽂으면 창을 닫고 다시 실행하세요.
+- 부저 보드를 쓰려면 터미널에서 `BUZZER_PORT=/dev/cu.usbmodem실제번호 bash "Wave On 시작.command"` ([부저 설명](arduino/위험부저/README.md)).
+- 압축 파일로 받아 더블클릭이 안 되면 터미널에서 `bash "Wave On 시작.command"`. 윈도우는 지원하지 않습니다.
+
 AI 서버만 실행하려면 `bash ai_server/run.sh`를 사용합니다. `app.py`는 `ai_server/`에 있습니다.
 
 - [AI 서버·카메라 사용 설명](ai_server/README.md)

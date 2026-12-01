@@ -61,6 +61,7 @@ TensorFlow는 아직 Python 3.14를 지원하지 않아 **Python 3.11 가상환�
 ```bash
 cd ~/Documents/leehawon/ai_server
 ./setup.sh        # 가상환경 생성 + 라이브러리 설치 + 모델 준비 (처음 한 번)
+# 피규어 모델만 쓰면 setup.sh 없이 상위 폴더의 'Wave On 시작.command' 더블클릭으로 충분합니다
 ```
 
 ## 2. 모델 준비 (처음 한 번)
