@@ -3562,9 +3562,6 @@
           </label>
           <label class="check"><input id="soundInput" type="checkbox" ${cfg.sound ? "checked" : ""} /> 경보음 사용</label>
           <label class="check"><input id="desktopInput" type="checkbox" ${cfg.desktop ? "checked" : ""} /> 데스크톱 알림 (다른 창을 보고 있어도 알림 표시)</label>
-          <label>아두이노 온습도 센서 보드레이트 (Serial.begin 값과 같게, 다음 연결부터 적용)
-            <select id="baudInput">${[9600, 19200, 38400, 57600, 115200].map((b) => `<option value="${b}" ${Number(cfg.sensorBaud || 9600) === b ? "selected" : ""}>${b}</option>`).join("")}</select>
-          </label>
           <label class="check"><input id="cocoInput" type="checkbox" ${cfg.cocoPerson ? "checked" : ""} /> 브라우저 카메라에서 실제 사람 인식(COCO-SSD) 사용 — 피규어에는 부정확·무거움, 기본 꺼짐 (다음 카메라 연결부터 적용)</label>
           <label>외부 연동 주소 (Webhook) — 경보·감지·방송·출동 때 JSON을 POST로 전송
             <input id="hookInput" type="url" placeholder="https://..." value="${esc(cfg.webhook)}" />
@@ -3617,10 +3614,6 @@
         if (!cfg.webhook) return showToast("주소를 먼저 입력하세요.");
         notifyOut("test", current, "연동 테스트 메시지");
         showToast("테스트 메시지를 보냈습니다. 받는 쪽에서 확인하세요.");
-      });
-      $("baudInput").addEventListener("change", (e) => {
-        cfg.sensorBaud = Number(e.target.value);
-        store("bw.cfg", cfg);
       });
       $("cocoInput").addEventListener("change", (e) => {
         cfg.cocoPerson = e.target.checked;
@@ -4008,132 +4001,6 @@
       addLog(site, "sys", `${camId} ${live.label} 연결 — 브라우저 AI 분석 시작 (사람수·위험도·추락 모델 + 레고 탐지)`);
       showToast(`${camId} 연결 — AI 모델을 불러오는 중입니다… (‘ 빈 배경 저장’ 후 표시)`);
       localLoop(site, k, live);
-    }
-
-    /* ---------------- 아두이노 온습도 센서 (여러 대) ----------------
-       1순위: 화면 서버(Wave On 시작.command → ai_server/page_server.py)가 USB 아두이노를 자동으로 찾아 읽은 값을 /api/sensors 로 받음
-              → 버튼을 누를 필요 없음
-       2순위(화면 서버가 없을 때): Chrome Web Serial — '아두이노 추가'로 한 대씩 연결 (처음 한 번은 브라우저 보안상 포트 선택 필요)
-       아두이노가 보내는 줄: "T=23.4,H=56.0", "습도:56% 온도:23도", "T:23.4 H:56", {"t":23.4,"h":56}, "23.4,56"
-       온도·습도가 모두 0 이면 센서를 못 읽는 것으로 보고 표시하지 않음. 10초 넘게 값이 없으면 '응답 없음'. */
-    const SENSOR_STALE_MS = 10000;
-    const sensorSrv = { available: null, list: [], lastTry: 0 }; // available: null=확인 전, true/false
-    const webSensors = [];                                         // Web Serial 로 연결한 아두이노들
-    let sensorConnecting = false;
-
-    function parseSensorLine(line) {
-      const out = {};
-      const t = /(?:^|[^a-z가-힣])(?:temperature|temp|t|온도|기온)\s*["=:]*\s*(-?\d+(?:\.\d+)?)/i.exec(line);
-      const h = /(?:^|[^a-z가-힣])(?:humidity|hum|h|습도)\s*["=:]*\s*(\d+(?:\.\d+)?)/i.exec(line);
-      if (t) out.t = Number(t[1]);
-      if (h) out.h = Number(h[1]);
-      if (!t && !h && !/[a-z가-힣]/i.test(line)) {
-        const nums = line.match(/-?\d+(?:\.\d+)?/g);
-        if (nums && nums.length === 2) { out.t = Number(nums[0]); out.h = Number(nums[1]); }
-      }
-      if (out.t != null && !(out.t > -40 && out.t < 85)) delete out.t;
-      if (out.h != null && !(out.h >= 0 && out.h <= 100)) delete out.h;
-      return out.t == null && out.h == null ? null : out;
-    }
-
-    // 화면에 보여 줄 센서 목록 (서버가 있으면 서버 값, 없으면 Web Serial 값)
-    const allSensors = () => (sensorSrv.available ? sensorSrv.list : webSensors);
-    const sensorFresh = (x) => x.at && Date.now() - x.at < SENSOR_STALE_MS && !x.error;
-
-    async function pollSensors() {
-      if (!/^https?:$/.test(location.protocol) || sensorSrv.available === false) return;
-      if (Date.now() - sensorSrv.lastTry < (sensorSrv.available ? 1800 : 10000)) return;
-      sensorSrv.lastTry = Date.now();
-      try {
-        const r = await fetch("api/sensors", { cache: "no-store", signal: AbortSignal.timeout(1500) });
-        if (r.status === 404) { sensorSrv.available = false; return; } // 센서 기능이 없는 서버 (Live Server 등)
-        const j = await r.json();
-        const first = !sensorSrv.available;
-        sensorSrv.available = true;
-        sensorSrv.list = j.sensors.map((x) => ({ ...x, t: x.t, h: x.h, at: x.at, error: x.error }));
-        if (first) {
-          addLog(null, "sys", `아두이노 온습도 센서 자동 연결 (화면 서버) — ${j.sensors.length}대`);
-          for (const w of [...webSensors]) disconnectSensor(w, true); // 같은 포트를 두 곳에서 열지 않도록
-        }
-      } catch (e) { /* 다음에 다시 확인 */ }
-    }
-
-    async function connectSensor(port, quiet) {
-      if (sensorConnecting) return;
-      sensorConnecting = true;
-      try {
-        if (!("serial" in navigator)) throw new Error("이 브라우저는 아두이노 연결(Web Serial)을 지원하지 않습니다. Chrome 으로 여세요");
-        if (!port) port = await navigator.serial.requestPort();
-        if (webSensors.some((w) => w.port === port)) return;
-        const baud = Number(cfg.sensorBaud) || 9600;
-        await port.open({ baudRate: baud });
-        const w = { port, name: "", t: null, h: null, at: 0, error: "" };
-        webSensors.push(w);
-        webSensors.forEach((x, i) => { x.name = `아두이노 ${i + 1}`; });
-        addLog(null, "sys", `${w.name} 온습도 센서 연결 (${baud}bps)`);
-        if (!quiet) showToast(`${w.name}를 연결했습니다.`);
-        readSensor(w);
-      } catch (e) {
-        if (e.name !== "NotFoundError" && !quiet) showToast(`센서 연결 실패: ${e.name === "InvalidStateError" ? "포트가 이미 사용 중" : e.message}`);
-      } finally {
-        sensorConnecting = false;
-        render();
-      }
-    }
-
-    async function readSensor(w) {
-      const decoder = new TextDecoderStream();
-      w.closed = w.port.readable.pipeTo(decoder.writable).catch(() => {});
-      const reader = decoder.readable.getReader();
-      w.reader = reader;
-      let buf = "";
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += value;
-          const lines = buf.split(/\r?\n/);
-          buf = lines.pop();
-          for (const line of lines) {
-            const r = parseSensorLine(line.trim());
-            if (!r) continue;
-            if (r.t === 0 && r.h === 0) { w.error = "센서 값이 0 — 센서 배선·핀 번호 확인"; continue; }
-            if (r.t != null) w.t = r.t;
-            if (r.h != null) w.h = r.h;
-            w.at = Date.now();
-            w.error = "";
-          }
-          if (buf.length > 1000) buf = "";
-        }
-      } catch (e) {
-        w.error = "센서 연결이 끊겼습니다";
-      } finally {
-        reader.releaseLock();
-      }
-    }
-
-    async function disconnectSensor(w, silent) {
-      const i = webSensors.indexOf(w);
-      if (i < 0) return;
-      webSensors.splice(i, 1);
-      try {
-        if (w.reader) await w.reader.cancel();
-        await w.closed;
-        await w.port.close();
-      } catch (e) { /* 이미 뽑힌 경우 */ }
-      if (!silent) { addLog(null, "sys", `${w.name} 연결 해제`); render(); }
-    }
-
-    // 화면 서버가 없을 때만: 예전에 허락한 아두이노들은 꽂혀 있으면 자동 연결
-    async function initSensor() {
-      await pollSensors();
-      if (sensorSrv.available || !("serial" in navigator)) return;
-      navigator.serial.getPorts().then((ports) => ports.forEach((p) => connectSensor(p, true))).catch(() => {});
-      navigator.serial.addEventListener("connect", (e) => { if (!sensorSrv.available) connectSensor(e.target, true); });
-      navigator.serial.addEventListener("disconnect", (e) => {
-        const w = webSensors.find((x) => x.port === e.target);
-        if (w) { disconnectSensor(w, true); addLog(null, "sys", `${w.name} USB 연결 끊김`); }
-      });
     }
 
     /* ---------------- 실제 카메라 · 사람 인식 (COCO-SSD) ---------------- */
@@ -5670,22 +5537,12 @@
       $("dispatchButton").classList.toggle("urgent", !!fallOpen);
       setText("dispatchButton", inc && inc.kind && inc.dispAt ? "출동 요청 접수 (시연)" : "현장 출동");
 
-      // 기온·습도는 위험도 계산에 쓰지 않는 참고 값 (시연·시뮬레이션 중에는 표시 안 함)
-      // 기온·습도: 아두이노 센서가 있으면 정상 값을 보내는 센서들의 평균(아래에 센서별 값), 없으면 기상 모델 값(참고)
+      // 기온·습도는 기상 API의 참고 값이며 위험도 계산에는 쓰지 않음.
       const air = weather.mode === "live" ? s.obs : {};
-      const list = allSensors();
-      const ok = list.filter(sensorFresh);
-      const avg = (key) => { const v = ok.map((x) => x[key]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-      const tv = list.length ? avg("t") : air.temp;
-      const hv = list.length ? avg("h") : air.hum;
-      setText("tempValue", tv == null ? "–" : tv.toFixed(1));
-      setText("humValue", hv == null ? "–" : Math.round(hv));
-      const why = (e) => (/0 —/.test(e) ? "값 0(배선 확인)" : /사용 중/.test(e) ? "다른 창이 사용 중" : /형식이 아님/.test(e) ? `형식 아님 ${(/'(.*)'/.exec(e) || ["", ""])[1]}` : /끊/.test(e) ? "연결 끊김" : "오류");
-      const each = (key, unit) => list.map((x) => `${x.name.replace("아두이노 ", "#")} ${sensorFresh(x) && x[key] != null ? (key === "t" ? x[key].toFixed(1) : Math.round(x[key])) + unit : x.error ? why(x.error) : "응답 없음"}`).join(" · ");
-      setText("tempSrc", list.length ? `${each("t", "℃")}${ok.length ? ` · ${fmtTime(Math.max(...ok.map((x) => x.at)))}` : ""}` : weather.mode === "live" ? "기상 모델 값 (참고)" : "센서 미연결");
-      setText("humSrc", list.length ? each("h", "%") : "");
-      const errs = list.filter((x) => x.error).map((x) => `${x.name}: ${x.error}`).join(" / ");
-      $("tempSrc").title = $("humSrc").title = errs;
+      setText("tempValue", air.temp == null ? "–" : air.temp.toFixed(1));
+      setText("humValue", air.hum == null ? "–" : Math.round(air.hum));
+      setText("tempSrc", weather.mode === "live" ? "기상 모델 값 (참고)" : "기상 데이터 없음");
+      setText("humSrc", "");
       setMetric("wind", s.r.wind, 25, 14, 20, ["보통", "강풍 주의", "강풍 위험"]);
       setMetric("rain", s.r.rain, 40, 15, 30, [s.r.rain < 0.1 ? "비 없음" : "약한 비", "강한 비", "매우 강한 비"]);
       setMetric("wave", s.r.wave, 4, 1.5, 3, ["평온", "높은 파도", "매우 높은 파도"]);
@@ -6030,8 +5887,6 @@
       setInterval(fetchWeather, WEATHER_INTERVAL);
       requestAnimationFrame(frame);
       reconnectSaved();
-      initSensor();
-      setInterval(pollSensors, 2000);
       setInterval(pollAI, AI_POLL_MS);
       setInterval(pollPersons, PERSON_POLL_MS);
       setInterval(pumpFrames, FRAME_MS);

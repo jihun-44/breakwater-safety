@@ -1,7 +1,7 @@
 // UNO: 부저1 + -> D10, 부저2 + -> D11, 각각 - -> GND
 // 수동 피에조 기본. 능동 부저라면 ACTIVE_BUZZER = true 로 변경.
 // 시리얼 9600bps: BUZZER:1 / BUZZER:0 (줄바꿈 포함)
-// 통신이 3초 끊기면 소리를 멈춤. 온습도 스케치와는 별도 보드용.
+// 통신이 3초 끊기면 소리를 멈춤. 부저 전용 보드용.
 const bool ACTIVE_BUZZER = false;
 const byte PIN_A = 10, PIN_B = 11;
 bool alarmOn = false, level = false;
