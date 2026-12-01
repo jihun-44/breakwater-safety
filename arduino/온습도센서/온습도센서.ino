@@ -1,4 +1,4 @@
-// 부우산 관제 화면용 온습도 센서 (DHT11 또는 DHT22)
+// Wave On 관제 화면용 온습도 센서 (DHT11 또는 DHT22)
 //
 // 준비: Arduino IDE → 라이브러리 매니저에서 "DHT sensor library"(Adafruit) 설치
 //       (함께 설치하라고 나오는 "Adafruit Unified Sensor"도 설치)

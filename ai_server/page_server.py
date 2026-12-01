@@ -5,7 +5,7 @@
   → 화면에서 '아두이노 연결' 버튼을 누를 필요가 없다. 나중에 꽂아도 3초 안에 찾는다.
 - 아두이노가 보내는 줄 예: "T=23.4,H=56.0", "습도:56% 온도:23도", "T:23.4 H:56", {"t":23.4,"h":56}, "23.4,56"
 
-실행: 부우산 시작.command 를 더블클릭 (또는 ./run.sh page_server.py)
+실행: Wave On 시작.command 를 더블클릭 (또는 ./run.sh page_server.py)
 """
 import json
 import os

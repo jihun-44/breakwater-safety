@@ -1,4 +1,4 @@
-"""부우산 방파제 안전 관제 — AI 서버 (Flask).
+"""Wave On 방파제 안전 관제 — AI 서버 (Flask).
 
 웹캠 영상을 OpenCV로 받아 Teachable Machine 모델 3개(사람수·위험도·추락)로 분석하고,
 기존 관제 화면(index.html)에 결과와 영상을 전달한다.
