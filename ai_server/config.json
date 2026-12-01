@@ -1,40 +1,63 @@
 {
-  "server": { "host": "127.0.0.1", "port": 5050 },
-
-  "_cameras_설명": "실제 카메라만 적습니다. 두 번째 카메라가 생기면 { \"id\": \"CAM-02\", \"device\": 장치번호, \"fallback\": false } 를 추가하세요. (share 로 다른 카메라 영상을 복제할 수도 있지만 관제 화면은 복제 화면을 표시하지 않음)",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5050
+  },
+  "_cameras_설명": "현재 연결된 USB 웹캠 두 대를 이름으로 선택합니다. 내장·iPhone 카메라로 자동 대체하지 않습니다. USB 장치를 바꾸면 name_hint를 실제 장치 이름으로 수정하세요.",
   "cameras": [
     {
       "id": "CAM-01",
       "device": "auto",
-      "name_hint": "K420",
+      "name_hint": "USB Camera VID:1133 PID:2085",
+      "fallback": false,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "CAM-02",
+      "device": "auto",
+      "name_hint": "C270 HD WEBCAM",
       "fallback": false,
       "width": 1280,
       "height": 720
     }
   ],
-
   "overlap": {
     "mode": "same",
     "_설명": "same = 카메라들이 같은 모형 전체를 비춤 → 총 인원은 많이 본 쪽 / 서로 다른 카메라 두 대를 쓸 때만 의미 있음 (CAM-02 가 복제 화면이면 중복이 생기지 않음). unknown = 겹침 여부를 모름 → 전체 인원을 '최소~최대(추정)'로 표시 / none = 두 카메라 촬영 영역이 겹치지 않음을 확인함 → 합계 / regions = 각 카메라 화면에서 서로 겹치는 영역을 다각형(0~1 비율 좌표)으로 지정 → 예: \"regions\": {\"CAM-01\": [[0.6,0],[1,0],[1,1],[0.6,1]], \"CAM-02\": [[0,0],[0.4,0],[0.4,1],[0,1]]}"
   },
-
   "ai_engine": "figure",
   "_ai_engine_설명": "figure = danger_figure 모델 하나로 피규어 위험·안전·인원 판정 / teachable = 예전 Teachable Machine 3모델(models 폴더). 바꾼 뒤에는 서버를 다시 시작",
-  "figure": { "conf_danger": 0.5, "conf_people": 0.25 },
-
-  "models": {
-    "people": { "path": "models/사람수", "min_confidence": 0.6 },
-    "danger": { "path": "models/위험도", "positive_label": "위험", "min_confidence": 0.7 },
-    "fall":   { "path": "models/낙상",   "positive_label": "추락", "min_confidence": 0.97 }
+  "figure": {
+    "conf_danger": 0.5,
+    "conf_people": 0.25
   },
-
+  "models": {
+    "people": {
+      "path": "models/사람수",
+      "min_confidence": 0.6
+    },
+    "danger": {
+      "path": "models/위험도",
+      "positive_label": "위험",
+      "min_confidence": 0.7
+    },
+    "fall": {
+      "path": "models/낙상",
+      "positive_label": "추락",
+      "min_confidence": 0.97
+    }
+  },
   "person_detector": {
     "enabled": true,
     "mode": "background",
     "interval_sec": 0.25,
     "_설명": "mode: background = 레고 피규어 탐지(노란 머리 확인 + 빈 배경 보조) / yolo = 사전 학습 YOLO 의 사람(person) 탐지. interval_sec 0.25 = 초당 4회",
     "lego": {
-      "head_hue": [18, 34],
+      "head_hue": [
+        18,
+        34
+      ],
       "head_sat_min": 150,
       "head_val_min": 80,
       "head_min_area": 0.00012,
@@ -55,7 +78,6 @@
       "hold_sec": 0.6
     }
   },
-
   "analysis": {
     "interval_sec": 0.3,
     "window": 8,

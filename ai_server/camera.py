@@ -20,12 +20,18 @@ MAX_INDEX = 5  # 자동 탐색할 장치 번호 범위 0~4
 
 
 def mac_camera_names():
-    """macOS가 인식한 카메라 이름 목록 (system_profiler 순서).
-    OpenCV 장치 번호와 순서가 대체로 같지만 보장되지는 않으므로 '추정'으로만 쓴다."""
+    """OpenCV와 동일한 AVFoundation 장치 목록/순서. system_profiler는 누락·순서 차이가 있음."""
     try:
-        out = subprocess.run(["system_profiler", "SPCameraDataType", "-json"], capture_output=True, text=True, timeout=10).stdout
-        return [c.get("_name", "") for c in json.loads(out).get("SPCameraDataType", [])]
-    except Exception:
+        result = subprocess.run(
+            ["/usr/bin/swift", str(Path(__file__).with_name("list_cameras.swift"))],
+            capture_output=True, text=True, timeout=30,
+        )
+        if result.returncode:
+            log.error("AVFoundation 카메라 목록 확인 실패: %s", result.stderr.strip())
+            return []
+        return json.loads(result.stdout)
+    except Exception as e:
+        log.error("카메라 목록 확인 실패: %s", e)
         return []
 
 
@@ -94,6 +100,7 @@ class Capture(threading.Thread):
         self.retries = int(cam_cfg.get("retries", 3))
         self.wake = threading.Event()   # 재연결 요청
         self.max_width = int(cam_cfg.get("stream_max_width", 960))
+        self.initial_cap = None
 
     def candidates(self):
         dev = self.cfg.get("device", "auto")
@@ -129,12 +136,12 @@ class Capture(threading.Thread):
                 self.name = f"영상 파일 {Path(i).name}" if self.is_file else names[i] if i < len(names) else f"장치 {i}"
                 self.resolution = info
                 self.taken.add(i)
-                log.info("%s: 장치 %s 열기 성공 — %s%s · %dx%d", self.id, i, self.name, "" if self.is_file else "(이름은 추정)", *info)
+                log.info("%s: 장치 %s 열기 성공 — %s%s · %dx%d", self.id, i, self.name, "", *info)
                 return cap
             reasons.append(f"{i}: {info}")
         hint = self.cfg.get("name_hint")
         self.error = ("카메라를 찾지 못함 — " + "; ".join(reasons)) if reasons else (
-            f"{hint} 카메라가 연결되어 있지 않음 (USB 연결 확인)" if hint else "시도할 장치 없음")
+            f"설정한 카메라 '{hint}'를 찾지 못함 — 인식된 장치: {', '.join(names) or '없음'} (config.json의 name_hint 확인)" if hint else "시도할 장치 없음")
         log.error("%s: %s", self.id, self.error)
         return None
 
@@ -145,7 +152,9 @@ class Capture(threading.Thread):
         attempts = 0
         while self.running:
             self.status, self.error = "connecting", ""
-            cap = self.open()
+            cap, self.initial_cap = self.initial_cap, None
+            if cap is None:
+                cap = self.open()
             if not cap:
                 attempts += 1
                 self.status = "error"
@@ -240,6 +249,8 @@ class CameraManager:
     def start(self):
         # 자동 탐색이 겹치지 않도록 하나씩 차례로 연 뒤 다음 캡처 시작
         for cap in self.captures.values():
+            # macOS 권한 요청은 메인 스레드의 run loop에서 처리해야 함.
+            cap.initial_cap = cap.open()
             cap.start()
             end = time.time() + 15
             while cap.status == "connecting" and time.time() < end:

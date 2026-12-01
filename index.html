@@ -4458,7 +4458,10 @@
       if (bad.length) addLog(site, "sys", `AI 모델 로드 실패: ${bad.map(([k, m]) => `${k}(${m.error})`).join(", ")}`);
       const pd = st.person_detector;
       if (pd && (pd.error || pd.enabled === false)) addLog(site, "sys", `인원 탐지 사용 불가 — ${pd.error || "설정에서 꺼짐"}`);
-      showToast(bad.length ? "AI 서버에 연결했지만 일부 모델을 불러오지 못했습니다. 상황 기록을 확인하세요." : "AI 서버에 연결했습니다. 영상 분석 결과를 반영합니다.");
+      const liveCameras = views.filter((v) => v.status === "live").length;
+      showToast(bad.length ? "AI 서버에 연결했지만 일부 모델을 불러오지 못했습니다. 상황 기록을 확인하세요."
+        : !liveCameras ? "AI 서버는 연결됐지만 카메라 영상이 없습니다. 화면의 연결 상태와 오류를 확인하세요."
+        : `AI 서버 연결 · 카메라 ${liveCameras}대 영상 수신 중`);
       if (site !== current) selectSite(site);
       else rebuildTiles();
       return true;
