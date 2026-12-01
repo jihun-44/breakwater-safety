@@ -2635,11 +2635,13 @@
     const CAST_FALL = 4;
 
     // 위험 인원이 0명 → 1명 이상이 되면 날씨에 따라 자동 방송
-    const VOICE_GOOD = "추락 조심하세요";
-    const VOICE_BAD = "위험하니까 당장 나와주세요";
+    const VOICE_GOOD = "추락 위험이 있습니다. 조심해 주세요.";
+    const VOICE_BAD = "날씨가 안 좋아 테트라포드로 떨어질 위험이 높으니 당장 나와 주시길 바랍니다.";
     const BAD_WEATHER = { wind: 14, wave: 1.5, rain: 15 }; // 화면의 '주의' 기준. 하나라도 넘거나 종합 위험도가 경보 기준 이상이면 나쁨
     const VOICE_ON_MS = 1500;    // 위험 인원이 이만큼 이어져야 방송 (한 프레임 오판 방지)
     const VOICE_REARM_MS = 3000; // 0명이 이만큼 이어진 뒤에야 다음 방송 가능 (깜빡임으로 반복 방지)
+    const VOICE_FLICKER_MS = 700; // 이보다 짧게 0명이 되는 것은 인식 깜빡임으로 보고 무시
+    const VOICE_GAP_MS = 5000;    // 같은 자동 방송 사이의 최소 간격 (수동 방송은 CAST_REPEAT_MS)
 
     // AI 영상 분석 경보 문구
     const MSG_FALL = "[긴급] 방파제에서 추락 의심 상황이 감지되었습니다. 즉시 CCTV 영상을 확인하고 현장 출동 여부를 판단해 주세요.";
@@ -3246,13 +3248,16 @@
       if (!views.length) return; // 판단할 영상이 없으면 상태를 바꾸지 않음
       const n = Math.max(...views.map((l) => l.persons.boxes.filter((b) => b.danger).length));
       const v = s.voice || (s.voice = { on: 0, off: 0, said: false });
-      v.on = n ? v.on || now : 0;
       v.off = n ? 0 : v.off || now;
+      if (n) v.on = v.on || now;
+      else if (now - v.off >= VOICE_FLICKER_MS) v.on = 0;
       if (v.said && v.off && now - v.off >= VOICE_REARM_MS) v.said = false;
-      if (v.said || !v.on || now - v.on < VOICE_ON_MS || !cfg.weatherCast) return;
+      if (v.said || !n || !v.on || now - v.on < VOICE_ON_MS || !cfg.weatherCast) return;
+      const text = badWeather(s) ? VOICE_BAD : VOICE_GOOD;
+      if (s.lastCast && s.lastCast.text === text && now - s.lastCast.at < VOICE_GAP_MS) return; // 간격이 지나면 바로 방송
       // 맥 스피커(say)는 화면을 누르지 않아도 소리가 남. 쓸 수 없으면 브라우저 음성
       const mac = ai.status && ai.status.speech && ai.status.speech.available;
-      v.said = doBroadcast(s, badWeather(s) ? VOICE_BAD : VOICE_GOOD, mac ? "mac" : "browser", true);
+      v.said = doBroadcast(s, text, mac ? "mac" : "browser", true);
     }
 
     function evaluateAI(s, now) {
@@ -3436,8 +3441,9 @@
     // voice: "browser"(Web Speech) | "mac"(AI 서버의 say) | "none". 같은 문구는 CAST_REPEAT_MS 안에 다시 송출하지 않음.
     function doBroadcast(s, text, voice, auto) {
       const now = Date.now();
-      if (s.lastCast && s.lastCast.text === text && now - s.lastCast.at < CAST_REPEAT_MS) {
-        showToast(`같은 방송을 방금 송출했습니다. ${Math.ceil((CAST_REPEAT_MS - (now - s.lastCast.at)) / 1000)}초 뒤에 다시 송출할 수 있습니다.`);
+      const gap = auto ? VOICE_GAP_MS : CAST_REPEAT_MS;
+      if (s.lastCast && s.lastCast.text === text && now - s.lastCast.at < gap) {
+        showToast(`같은 방송을 방금 송출했습니다. ${Math.ceil((gap - (now - s.lastCast.at)) / 1000)}초 뒤에 다시 송출할 수 있습니다.`);
         return false;
       }
       s.lastCast = { text, at: now };
