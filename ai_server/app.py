@@ -221,7 +221,7 @@ lock = ProcessLock(LOGS / ".camera.lock")
 if not lock.acquire():
     sys.exit("다른 AI 서버가 이미 실행 중이라 카메라를 열지 않습니다. 기존 서버를 먼저 종료하세요. (같은 카메라 동시 사용 방지)")
 
-ENGINE = CFG.get("ai_engine", "figure")  # "figure" = 피규어 YOLO(danger_figure + figure_people) / "teachable" = 예전 TM 3모델
+ENGINE = CFG.get("ai_engine", "figure")  # "figure" = 피규어 YOLO(danger_figure: 위험·안전·인원) / "teachable" = 예전 TM 3모델
 CAMS = CameraManager(CFG["cameras"])
 CAMS.start()
 ANALYZERS = {}

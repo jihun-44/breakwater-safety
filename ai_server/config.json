@@ -19,7 +19,7 @@
   },
 
   "ai_engine": "figure",
-  "_ai_engine_설명": "figure = 피규어 YOLO 모델(danger_figure 위험 + figure_people 인원) / teachable = 예전 Teachable Machine 3모델(models 폴더). 바꾼 뒤에는 서버를 다시 시작",
+  "_ai_engine_설명": "figure = danger_figure 모델 하나로 피규어 위험·안전·인원 판정 / teachable = 예전 Teachable Machine 3모델(models 폴더). 바꾼 뒤에는 서버를 다시 시작",
   "figure": { "conf_danger": 0.5, "conf_people": 0.25 },
 
   "models": {
