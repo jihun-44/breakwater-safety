@@ -14,9 +14,9 @@ predict_danger("photo.jpg")
 ```
 
 ```bash
-pip install -r requirements.txt
-python danger.py samples/danger.jpg   # 결과 JSON 출력
-python test_danger.py                 # ok 가 나오면 정상
+pip install -r ai_server/requirements.txt
+python ai_server/danger_figure/danger.py tests/samples/danger.jpg   # 결과 JSON 출력
+python tests/test_danger.py                 # ok 가 나오면 정상
 ```
 
 입력은 JPEG/PNG 경로 또는 BGR NumPy 배열이고 `bbox` 는 그 입력의 픽셀 좌표입니다. 위험 구역을 그릴 필요 없이 모델이 직접 판단합니다.

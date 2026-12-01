@@ -13,6 +13,8 @@ import re
 import sys
 import threading
 import time
+from urllib.request import urlopen
+from buzzer_state import danger_detected
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -25,6 +27,22 @@ ROOT = Path(__file__).resolve().parent.parent
 PORT = int(os.environ.get("PAGE_PORT", 8000))
 BAUD = int(os.environ.get("SENSOR_BAUD", 9600))
 SCAN_SEC = 3
+# 명시적으로 선택한 보드에만 부저 명령을 보냄. 온습도 보드는 그대로 읽기만 함.
+BUZZER_PORT = os.environ.get("BUZZER_PORT", "")
+BUZZER_AI_URL = os.environ.get("BUZZER_AI_URL", "http://127.0.0.1:5050/api/status")
+buzzer_on = False
+
+
+def buzzer_watcher():
+    global buzzer_on
+    while True:
+        try:
+            with urlopen(BUZZER_AI_URL, timeout=1) as response:
+                buzzer_on = danger_detected(json.load(response))
+        except Exception:
+            buzzer_on = False
+        time.sleep(0.25)
+
 
 T_RE = re.compile(r'(?:^|[^a-z가-힣])(?:temperature|temp|t|온도|기온)\s*["=:]*\s*(-?\d+(?:\.\d+)?)', re.I)
 H_RE = re.compile(r'(?:^|[^a-z가-힣])(?:humidity|hum|h|습도)\s*["=:]*\s*(\d+(?:\.\d+)?)', re.I)
@@ -69,10 +87,12 @@ class Reader(threading.Thread):
 
     def run(self):
         try:
-            with serial.Serial(self.device, BAUD, timeout=1) as s:
+            with serial.Serial(self.device, BAUD, timeout=0.2, write_timeout=0.2) as s:
                 self.error = ""
                 buf = b""
                 while self.alive:
+                    if self.device == BUZZER_PORT:
+                        s.write(b"BUZZER:1\n" if buzzer_on else b"BUZZER:0\n")
                     buf += s.read(256)
                     *lines, buf = buf.split(b"\n")
                     for raw in lines:
@@ -81,6 +101,8 @@ class Reader(threading.Thread):
                             self.last_line, self.last_line_at = text[:120], time.time()
                         r = parse(text)
                         if not r:
+                            if self.device == BUZZER_PORT:
+                                continue  # 부저 전용 스케치의 READY 응답은 센서 오류가 아님
                             # 줄은 오는데 온습도 형식이 아니고, 최근 10초 동안 정상 값도 없으면 → 다른 스케치일 가능성
                             if text and time.time() - self.at > 10:
                                 self.error = f"온습도 형식이 아님: '{text[:20]}' (다른 스케치가 올라가 있는지 확인)"
@@ -109,7 +131,7 @@ lock = threading.Lock()
 def scanner():
     """USB 아두이노를 주기적으로 찾아 새 것은 읽기 시작, 뽑힌 것은 정리, 실패한 것은 다시 시도."""
     while True:
-        present = {p.device for p in list_ports.comports() if is_arduino(p)}
+        present = {p.device for p in list_ports.comports() if is_arduino(p) or p.device == BUZZER_PORT}
         with lock:
             for dev in list(readers):
                 if dev not in present:
@@ -160,6 +182,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if BUZZER_PORT:
+        print(f"부저 보드: {BUZZER_PORT} (위험 확정 시 D10·D11 ON)")
+        threading.Thread(target=buzzer_watcher, daemon=True).start()
     threading.Thread(target=scanner, daemon=True).start()
     print(f"관제 화면: http://127.0.0.1:{PORT}/index.html  (아두이노 자동 연결, {BAUD}bps)")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
