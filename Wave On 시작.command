@@ -62,4 +62,5 @@ lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1 || "$PY" page_server.py &
 
 ( for _ in $(seq 60); do curl -s -o /dev/null "$URL" && { open "$PAGE"; break; }; sleep 1; done ) &
 echo "관제 화면: $PAGE  (열리면 'AI 서버' → '연결')"
-"$PY" app.py || fail "서버가 오류로 꺼졌습니다."
+. ./serve.sh   # 카메라가 15초 넘게 끊기면 서버를 자동으로 다시 켬
+URL="$URL" PY="$PY" serve_with_recovery || fail "서버가 오류로 꺼졌습니다."
