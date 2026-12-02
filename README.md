@@ -29,7 +29,7 @@ AI 서버만 실행하려면 `bash ai_server/run.sh`를 사용합니다. `app.py
 | `ai_server/danger_figure/` | 현재 피규어 위험·안전·인원 판정 모델 |
 | `ai_server/models/` | 기존 TM 분석·사람 탐지 모드의 모델 |
 | `web_models/` | 브라우저 분석용 모델 — 페이지가 직접 참조 |
-| `arduino/` | D10·D11 수동 부저 스케치 |
+| `arduino/` | D10·D9 수동 부저 스케치 |
 | `tools/` | 기상 데이터 갱신 등 보조 도구 |
 | `tests/` | 모델 확인 코드와 샘플 사진 |
 | `docs/` | 프로젝트 구조 안내 |
