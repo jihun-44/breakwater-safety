@@ -3260,7 +3260,7 @@
       const text = badWeather(s) ? VOICE_BAD : VOICE_GOOD;
       // 맥 스피커(say)는 화면을 누르지 않아도 소리가 남. 쓸 수 없으면 브라우저 음성
       const mac = ai.status && ai.status.speech && ai.status.speech.available;
-      v.said = doBroadcast(s, text, mac ? "mac" : "browser", true);
+      v.said = doBroadcast(s, text, mac ? "mac" : "browser", true, badWeather(s) ? "bad" : "good"); // 맥이면 녹음 파일(ai_server/sounds), 없으면 문구를 읽음
     }
 
     function evaluateAI(s, now) {
@@ -3441,7 +3441,7 @@
     }
 
     // voice: "browser"(Web Speech) | "mac"(AI 서버의 say) | "none". 같은 문구는 CAST_REPEAT_MS 안에 다시 송출하지 않음.
-    function doBroadcast(s, text, voice, auto) {
+    function doBroadcast(s, text, voice, auto, sound) {
       const now = Date.now();
       const gap = CAST_REPEAT_MS;
       if (!auto && s.lastCast && s.lastCast.text === text && now - s.lastCast.at < gap) { // 자동 방송은 간격 제한 없음
@@ -3468,7 +3468,7 @@
         how = "음성 합성 미지원 · 문구만 표시";
       } else if (voice === "mac") {
         how = "Mac 음성 합성(say)";
-        fetch(ai.url + "/api/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+        fetch(ai.url + "/api/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, sound }) })
           .then((r) => r.json())
           .then((j) => { if (!j.ok) { showToast(`Mac 음성 재생 실패: ${j.error}`); addLog(s, "sys", `Mac 음성 재생 실패 — ${j.error}`); } })
           .catch(() => showToast("AI 서버에 연결할 수 없어 Mac 음성을 재생하지 못했습니다."));

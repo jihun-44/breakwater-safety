@@ -398,16 +398,25 @@ def korean_voice():
     return ["-v", pick] if pick else []
 
 
+SOUNDS = {"good": "warning.m4a", "bad": "danger.m4a"}  # 녹음 안내 방송 (날씨 좋음 / 나쁨). 파일이 없으면 문구를 say 로 읽음
+
+
 @app.post("/api/speak")
 def speak():
-    text = str((request.get_json(silent=True) or {}).get("text", "")).strip()[:500]
-    if not text:
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text", "")).strip()[:500]
+    sound = HERE / "sounds" / SOUNDS.get(str(body.get("sound", "")), "")
+    use_file = str(body.get("sound", "")) in SOUNDS and sound.is_file() and shutil.which("afplay")
+    if not text and not use_file:
         return jsonify({"ok": False, "error": "문구 없음"}), 400
-    if not shutil.which("say"):
+    if not use_file and not shutil.which("say"):
         return jsonify({"ok": False, "error": "이 컴퓨터에 say 명령이 없습니다"}), 501
     p = speak_state["proc"]
     if p and p.poll() is None:
         p.terminate()  # 새 방송이 오면 앞 방송을 끊고 바로 새로 재생 (겹치거나 누락되지 않음)
+    if use_file:
+        speak_state.update(proc=subprocess.Popen(["afplay", str(sound)]), text=text, at=time.time())
+        return jsonify({"ok": True, "voice": sound.name})
     voice = korean_voice()
     speak_state.update(proc=subprocess.Popen(["say", *voice, text]), text=text, at=time.time())
     return jsonify({"ok": True, "voice": voice[1] if voice else "기본"})
