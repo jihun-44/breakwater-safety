@@ -407,10 +407,7 @@ def speak():
         return jsonify({"ok": False, "error": "이 컴퓨터에 say 명령이 없습니다"}), 501
     p = speak_state["proc"]
     if p and p.poll() is None:
-        return jsonify({"ok": False, "error": "이미 방송 음성을 재생 중입니다"}), 409
-    # 같은 문구를 4초 안에 다시 요청하면 거절 (창 여러 개가 동시에 요청할 때 중복 재생 방지. 화면의 자동 방송 간격은 5초)
-    if text == speak_state["text"] and time.time() - speak_state["at"] < 4:
-        return jsonify({"ok": False, "error": "같은 방송을 방금 재생했습니다"}), 429
+        p.terminate()  # 새 방송이 오면 앞 방송을 끊고 바로 새로 재생 (겹치거나 누락되지 않음)
     voice = korean_voice()
     speak_state.update(proc=subprocess.Popen(["say", *voice, text]), text=text, at=time.time())
     return jsonify({"ok": True, "voice": voice[1] if voice else "기본"})
